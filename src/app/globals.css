@@ -1,26 +1,120 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-primary: #ecece7;
+  --bg-secondary: #ffffff;
+  --panel-elevated: #f7f7f4;
+  --deep-forest: #4d6656;
+  --olive: #5e7866;
+  --muted-sage: #7a9482;
+  --warm-ivory: #161817;
+  --text-secondary: #686d66;
+  --sandstone: #b88a44;
+  --copper: #b4643e;
+  --warning-amber: #c7862b;
+  --critical-red: #b84339;
+  --border-subtle: rgba(22, 24, 23, 0.08);
+  --border-strong: rgba(22, 24, 23, 0.16);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg-primary: var(--bg-primary);
+  --color-bg-secondary: var(--bg-secondary);
+  --color-panel: var(--panel-elevated);
+  --color-forest: var(--deep-forest);
+  --color-olive: var(--olive);
+  --color-sage: var(--muted-sage);
+  --color-ivory: var(--warm-ivory);
+  --color-muted: var(--text-secondary);
+  --color-sandstone: var(--sandstone);
+  --color-copper: var(--copper);
+  --color-amber-warn: var(--warning-amber);
+  --color-crimson: var(--critical-red);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+.font-editorial {
+  font-family: var(--font-serif);
 }
 
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #141614;
+  color: #161817;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(22, 24, 23, 0.18);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(22, 24, 23, 0.32);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Minimal Bento Card Surfaces (Reference-inspired) */
+.sentinel-panel {
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 24, 23, 0.06);
+  border-radius: 18px;
+  box-shadow: 0 2px 12px rgba(20, 22, 20, 0.03);
+}
+
+.sentinel-elevated {
+  background-color: #f7f7f4;
+  border: 1px solid rgba(22, 24, 23, 0.06);
+  border-radius: 14px;
+}
+
+.sentinel-sandstone-card {
+  background-color: #f6efe0;
+  border: 1px solid rgba(184, 138, 68, 0.25);
+  border-radius: 14px;
+}
+
+.sentinel-mint-card {
+  background-color: #e8f1eb;
+  border: 1px solid rgba(77, 102, 86, 0.16);
+  border-radius: 16px;
+}
+
+.sentinel-sage-hero {
+  background: linear-gradient(135deg, #4d6656 0%, #3d5245 100%);
+  color: #ffffff;
+  border-radius: 16px;
+}
+
+.sentinel-dark-card {
+  background-color: #141614;
+  color: #eae5d9;
+  border-radius: 18px;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #161817 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
 }
