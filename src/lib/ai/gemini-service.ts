@@ -11,7 +11,7 @@ const FALLBACK_MODELS = [
   "gemini-2.0-flash",
 ];
 
-function formatGeminiError(err: unknown): string {
+export function formatGeminiError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err ?? "Gemini request failed");
   if (raw.includes("503") || raw.toLowerCase().includes("high demand") || raw.toLowerCase().includes("unavailable")) {
     return "Gemini model is temporarily experiencing high demand (HTTP 503). Deterministic Scientific Rules Engine telemetry remains 100% live.";
@@ -68,6 +68,45 @@ async function generateWithModelCascade(
   }
 
   throw lastErr instanceof Error ? lastErr : new Error("All Gemini models failed");
+}
+
+const UNGROUNDED_OUTAGE_PATTERNS: Array<[RegExp, string]> = [
+  [/\b(confirmed|widespread|total|complete)\s+(power\s+grid|grid)\s+(collapse|blackout|failure|outage)\b/gi, "potential geomagnetically induced current (GIC) stress (not a confirmed grid outage)"],
+  [/\b(gps|gnss|navigation)\s+(is|are)\s+(completely\s+)?(down|offline|destroyed|unusable)\b/gi, "potential ionospheric scintillation or positioning uncertainty (not a confirmed system outage)"],
+  [/\b(satellites?|spacecraft)\s+(have\s+)?(failed|crashed|been\s+destroyed)\b/gi, "potential orbital charging or drag stress (not a confirmed satellite failure)"],
+  [/\b(catastrophic\s+apocalypse|worldwide\s+collapse|guaranteed\s+blackout)\b/gi, "elevated space-weather risk requiring routine monitoring"],
+];
+
+const OFFICIAL_URL_ALLOWLIST = [
+  "services.swpc.noaa.gov",
+  "www.swpc.noaa.gov",
+  "api.nasa.gov",
+  "kauai.ccmc.gsfc.nasa.gov",
+  "www.isro.gov.in",
+  "pradan.issdc.gov.in",
+  "nominatim.openstreetmap.org",
+];
+
+/**
+ * Post-LLM Scientific Safety Guard: strips unverified third-party URLs and
+ * softens ungrounded outage/alarmist claims so AI never overstates telemetry.
+ */
+export function enforceScientificSafetyGuard(text: string): string {
+  let safe = text;
+  for (const [pattern, replacement] of UNGROUNDED_OUTAGE_PATTERNS) {
+    safe = safe.replace(pattern, replacement);
+  }
+  safe = safe.replace(/https?:\/\/[^\s)"'<>]+/gi, (url) => {
+    try {
+      const host = new URL(url).hostname.toLowerCase();
+      return OFFICIAL_URL_ALLOWLIST.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
+        ? url
+        : "[unverified-url-removed]";
+    } catch {
+      return "[unverified-url-removed]";
+    }
+  });
+  return safe;
 }
 
 const SYSTEM_RULES = `You are SOLAR SENTINEL's Scientific Evidence Translator.
@@ -253,6 +292,11 @@ Respond strictly with a JSON object matching this shape:
 
       return {
         ...validated,
+        summary: enforceScientificSafetyGuard(validated.summary),
+        impact_assessments: validated.impact_assessments.map((item) => ({
+          ...item,
+          explanation: enforceScientificSafetyGuard(item.explanation),
+        })),
         generatedAt: new Date().toISOString(),
         modelUsed: usedModel,
         groundedOnSnapshotAt: snapshot.generatedAt,
@@ -340,7 +384,7 @@ Answer clearly in 2-4 crisp paragraphs with exact UTC timestamps, units, and exp
     });
 
     return {
-      answer: text || "No response generated.",
+      answer: enforceScientificSafetyGuard(text || "No response generated."),
       citations,
       mode: "gemini",
       modelUsed,

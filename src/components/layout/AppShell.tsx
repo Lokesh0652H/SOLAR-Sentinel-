@@ -112,6 +112,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-[#141614] text-[#161817]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#141614] focus:text-[#F4F0E6] focus:text-xs focus:font-medium focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Mobile drawer backdrop */}
       {mobileOpen && (
         <div
@@ -138,11 +144,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
-          <button onClick={() => setMobileOpen(false)} className="text-white/60 hover:text-white">
+          <button
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation menu"
+            className="text-white/60 hover:text-white"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1.5">
+        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto p-3 space-y-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isHubActive(pathname, item.match);
@@ -188,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ☀
           </Link>
 
-          <nav className="flex flex-col items-center gap-1.5 w-full px-2">
+          <nav aria-label="Primary navigation" className="flex flex-col items-center gap-1.5 w-full px-2">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isHubActive(pathname, item.match);
@@ -267,6 +277,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search flares, CMEs, alerts..."
+                aria-label="Search flares, CMEs, and alerts"
                 className="w-40 xl:w-56 text-xs bg-transparent text-[#161817] placeholder:text-[#686D66]/70 focus:outline-none"
               />
               <button
@@ -287,6 +298,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/alerts"
               title="Official Alerts"
+              aria-label={`Official Alerts (${activeAlertsCount} active)`}
               className="relative w-9 h-9 rounded-full bg-white border border-black/5 flex items-center justify-center text-[#161817] hover:bg-[#F7F7F4] transition-colors shadow-xs"
             >
               <Bell className="w-4 h-4" />
@@ -301,6 +313,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={refresh}
               disabled={refreshing}
               title="Force Refresh Telemetry"
+              aria-label="Force Refresh Telemetry"
               className="w-9 h-9 rounded-full bg-white border border-black/5 flex items-center justify-center text-[#161817] hover:bg-[#F7F7F4] transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin text-[#4D6656]" : ""}`} />
@@ -309,7 +322,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Main Bento Workspace */}
-        <main className="flex-1 px-5 lg:px-8 pb-8 max-w-[1520px] w-full mx-auto">
+        <main id="main-content" className="flex-1 px-5 lg:px-8 pb-8 max-w-[1520px] w-full mx-auto">
           {children}
         </main>
         <LiveAlertToast snapshot={snapshot} />

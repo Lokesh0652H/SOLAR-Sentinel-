@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { enforceScientificSafetyGuard, formatGeminiError } from "../src/lib/ai/gemini-service";
+import { checkRateLimit } from "../src/lib/caching/rate-limit";
 import {
   decodeCompactReportToken,
   encodeCompactReportToken,
 } from "../src/lib/database/report-store";
+import { ADITYA_L1_PAYLOADS, ISRO_ADITYA_L1_META } from "../src/lib/isro/aditya-l1";
 import { fetchDrapSnapshot, fetchKpObserved } from "../src/lib/noaa/noaa-client";
 import { evaluateDomainImpacts } from "../src/lib/risk-engine/impact-engine";
 import {
@@ -219,4 +222,175 @@ test("encodeCompactReportToken & decodeCompactReportToken survive serverless col
   assert.equal(decoded?.id, "RPT-TEST1234");
   assert.equal(decoded?.title, "Test Briefing");
   assert.equal(decoded?.overallSeverity, "elevated");
+});
+
+test("enforceScientificSafetyGuard softens ungrounded outage overclaims", () => {
+  const s1 = enforceScientificSafetyGuard("Confirmed power grid blackout reported across North America.");
+  assert.equal(s1.includes("not a confirmed grid outage"), true);
+
+  const s2 = enforceScientificSafetyGuard("GPS is completely down and satellites have failed globally.");
+  assert.equal(s2.includes("not a confirmed system outage"), true);
+  assert.equal(s2.includes("not a confirmed satellite failure"), true);
+
+  const s3 = enforceScientificSafetyGuard("Guaranteed blackout and catastrophic apocalypse imminent.");
+  assert.equal(s3.includes("catastrophic apocalypse"), false);
+});
+
+test("enforceScientificSafetyGuard strips unverified URLs while preserving official NOAA/NASA/ISRO links", () => {
+  const mixed =
+    "See https://services.swpc.noaa.gov/products/alerts.json and https://api.nasa.gov/DONKI/CME and https://pradan.issdc.gov.in/al1 vs https://evil-phishing.example.com/fake";
+  const guarded = enforceScientificSafetyGuard(mixed);
+  assert.equal(guarded.includes("https://services.swpc.noaa.gov/products/alerts.json"), true);
+  assert.equal(guarded.includes("https://api.nasa.gov/DONKI/CME"), true);
+  assert.equal(guarded.includes("https://pradan.issdc.gov.in/al1"), true);
+  assert.equal(guarded.includes("evil-phishing.example.com"), false);
+  assert.equal(guarded.includes("[unverified-url-removed]"), true);
+});
+
+test("formatGeminiError sanitizes 503/429/404 and raw JSON errors cleanly", () => {
+  const e503 = formatGeminiError(
+    new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand."}}')
+  );
+  assert.equal(e503.includes('{"error"'), false);
+  assert.equal(e503.includes("HTTP 503"), true);
+
+  const e429 = formatGeminiError(new Error("RESOURCE_EXHAUSTED (429)"));
+  assert.equal(e429.includes("HTTP 429"), true);
+
+  const e404 = formatGeminiError(new Error("Model not found (404)"));
+  assert.equal(e404.includes("unavailable"), true);
+
+  const eJson = formatGeminiError(new Error('{"error":{"code":500,"message":"Internal backend retry"}}'));
+  assert.equal(eJson, "Internal backend retry (HTTP 500)");
+});
+
+test("checkRateLimit enforces sliding-window IP quotas with Retry-After", () => {
+  const reqA = new Request("https://solar-sentinel.local/api/ai/analyze", {
+    headers: { "x-forwarded-for": "198.51.100.10" },
+  });
+  const reqB = new Request("https://solar-sentinel.local/api/ai/analyze", {
+    headers: { "x-forwarded-for": "198.51.100.20" },
+  });
+
+  const r1 = checkRateLimit(reqA, "unit-test-scope", 2, 60_000);
+  const r2 = checkRateLimit(reqA, "unit-test-scope", 2, 60_000);
+  const r3 = checkRateLimit(reqA, "unit-test-scope", 2, 60_000);
+  const rOther = checkRateLimit(reqB, "unit-test-scope", 2, 60_000);
+
+  assert.equal(r1.allowed, true);
+  assert.equal(r1.remaining, 1);
+  assert.equal(r2.allowed, true);
+  assert.equal(r2.remaining, 0);
+  assert.equal(r3.allowed, false);
+  assert.equal(r3.retryAfterSeconds > 0, true);
+  assert.equal(rOther.allowed, true);
+});
+
+test("evaluateDomainImpacts elevates all relevant domains during severe G4/R3/S2 storm", () => {
+  const impacts = evaluateDomainImpacts({
+    kp: {
+      timestamp: "2026-12-10T10:00:00Z",
+      kp: 8.0,
+      aRunning: 120,
+      stationCount: 8,
+      noaaScale: "G4",
+      classification: "Severe Geomagnetic Storm",
+    },
+    kpForecast: [],
+    solarWind: {
+      timestamp: "2026-12-10T10:00:00Z",
+      speedKmS: 820,
+      densityPerCm3: 24,
+      temperatureK: 450000,
+      source: "DSCOVR",
+      active: true,
+    },
+    magField: {
+      timestamp: "2026-12-10T10:00:00Z",
+      bt: 28,
+      bz: -22,
+      bx: 4,
+      by: 6,
+      source: "DSCOVR",
+      active: true,
+    },
+    xrayFlux: {
+      timestamp: "2026-12-10T10:00:00Z",
+      fluxLong: 1.4e-4,
+      fluxShort: 3e-5,
+      flareClass: "X1.4",
+      satellite: 18,
+    },
+    proton10MeV: {
+      timestamp: "2026-12-10T10:00:00Z",
+      energy: ">=10 MeV",
+      flux: 180,
+      satellite: 18,
+    },
+    drap: null,
+    aurora: null,
+    alerts: [],
+  });
+
+  assert.equal(impacts.length, 6);
+  const byDomain = Object.fromEntries(impacts.map((i) => [i.domain, i]));
+  assert.equal(["high", "severe", "critical"].includes(byDomain.gps.level), true);
+  assert.equal(byDomain.power.level, "critical");
+  assert.equal(["high", "severe", "critical"].includes(byDomain.radio.level), true);
+  assert.equal(["high", "severe", "critical"].includes(byDomain.satellites.level), true);
+  assert.equal(["elevated", "moderate", "high", "severe", "critical"].includes(byDomain.aurora.level), true);
+});
+
+test("parseOfficialAlert classifies WARK, ALTK, ALTPX, and CAN codes accurately", () => {
+  const wark = parseOfficialAlert(
+    {
+      product_id: "WARK05",
+      issue_datetime: "2026-12-10 08:00:00",
+      message: "Space Weather Message Code: WARK05\nWARNING: Geomagnetic K-index of 5 expected",
+    },
+    0
+  );
+  assert.equal(wark.category, "Geomagnetic");
+  assert.equal(wark.severity, "elevated");
+
+  const altk6 = parseOfficialAlert(
+    {
+      product_id: "ALTK06",
+      issue_datetime: "2026-12-10 08:00:00",
+      message: "Space Weather Message Code: ALTK06\nALERT: Geomagnetic K-index of 6",
+    },
+    1
+  );
+  assert.equal(altk6.severity, "moderate");
+
+  const altpx = parseOfficialAlert(
+    {
+      product_id: "ALTPX2",
+      issue_datetime: "2026-12-10 08:00:00",
+      message: "Space Weather Message Code: ALTPX2\nALERT: Proton Event 10MeV Integral Flux exceeded 100pfu",
+    },
+    2
+  );
+  assert.equal(altpx.category, "Solar Radiation");
+
+  const can = parseOfficialAlert(
+    {
+      product_id: "CAN",
+      issue_datetime: "2026-12-10 08:00:00",
+      message: "Space Weather Message Code: CAN\nCANCEL WARNING: Geomagnetic K-index of 5",
+    },
+    3
+  );
+  assert.equal(can.severity, "quiet");
+});
+
+test("ISRO Aditya-L1 specification documents all 7 payloads and authenticated portal disclosure", () => {
+  assert.equal(ADITYA_L1_PAYLOADS.length, 7);
+  assert.equal(ISRO_ADITYA_L1_META.mission, "Aditya-L1");
+  assert.equal(ISRO_ADITYA_L1_META.dataPortal.startsWith("https://pradan.issdc.gov.in"), true);
+});
+
+test("decodeCompactReportToken safely returns null for corrupted or tampered tokens", () => {
+  assert.equal(decodeCompactReportToken("not-a-valid-token"), null);
+  assert.equal(decodeCompactReportToken(""), null);
 });
