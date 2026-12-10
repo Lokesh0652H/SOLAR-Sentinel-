@@ -216,7 +216,7 @@ solar-sentinel/
 │   ├── hooks/useSpaceWeather.tsx  # SpaceWeatherProvider (30s sync) & Alert Notifications
 │   ├── lib/                       # ai/, caching/, database/, isro/, nasa/, noaa/, risk-engine/, scientific/, validation/
 │   └── types/space-weather.ts
-├── docs/                          # ARCHITECTURE.md, DATA-SOURCES.md, ASSET-CREDITS.md, API-DOCUMENTATION.md, SCIENTIFIC-METHODOLOGY.md, PROMPT-LOG.md (24 prompts)
+├── docs/                          # ARCHITECTURE.md, DATA-SOURCES.md, ASSET-CREDITS.md, API-DOCUMENTATION.md, SCIENTIFIC-METHODOLOGY.md, PROMPT-LOG.md (30 prompts)
 ├── tests/scientific.test.ts       # 10 unit & mocked integration tests
 ├── .env.example
 └── package.json
@@ -323,5 +323,5 @@ See [`docs/ASSET-CREDITS.md`](docs/ASSET-CREDITS.md), [`docs/DATA-SOURCES.md`](d
 ---
 
 <div align="center">
-  <sub>SOLAR SENTINEL © 2026 · Built for PromptWars × 7Blocks (Space Track) · <a href="docs/PROMPT-LOG.md">24-Prompt Engineering Log</a></sub>
+  <sub>SOLAR SENTINEL © 2026 · Built with Google Antigravity for PromptWars × 7Blocks (Space Track) · <a href="docs/PROMPT-LOG.md">30-Prompt Engineering Log</a></sub>
 </div>

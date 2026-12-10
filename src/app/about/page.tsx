@@ -40,7 +40,7 @@ export default function AboutPage() {
           source="/docs/PROMPT-LOG.md"
         />
         <p>
-          1. <strong className="text-[#161817]">Google Antigravity Workflow:</strong> SOLAR SENTINEL was architected, implemented, verified, and deployed end-to-end inside <strong className="text-[#161817]">Google Antigravity</strong> across 6 engineering phases and 24 structured system prompts documented in{" "}
+          1. <strong className="text-[#161817]">Google Antigravity Workflow:</strong> SOLAR SENTINEL was architected, implemented, verified, and deployed end-to-end inside <strong className="text-[#161817]">Google Antigravity</strong> across 7 engineering phases and 30 structured system prompts documented in{" "}
           <a
             href="https://github.com/Lokesh0652H/SOLAR-Sentinel-/blob/main/docs/PROMPT-LOG.md"
             target="_blank"
