@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { latLonToVector3, vector3ToLatLon } from "../src/components/earth/earth-shaders";
 import { enforceScientificSafetyGuard, formatGeminiError } from "../src/lib/ai/gemini-service";
 import { checkRateLimit } from "../src/lib/caching/rate-limit";
 import {
@@ -9,6 +10,8 @@ import {
 import { ADITYA_L1_PAYLOADS, ISRO_ADITYA_L1_META } from "../src/lib/isro/aditya-l1";
 import { fetchDrapSnapshot, fetchKpObserved } from "../src/lib/noaa/noaa-client";
 import { evaluateDomainImpacts } from "../src/lib/risk-engine/impact-engine";
+import { GLOBE_GEO_LABELS } from "../src/lib/scientific/geo-labels";
+import { CERTIFIED_COURSES_AND_RESOURCES, QUIZ, TOPICS } from "../src/lib/scientific/learning-content";
 import {
   classifyKpIndex,
   classifyProtonFlux,
@@ -393,4 +396,42 @@ test("ISRO Aditya-L1 specification documents all 7 payloads and authenticated po
 test("decodeCompactReportToken safely returns null for corrupted or tampered tokens", () => {
   assert.equal(decodeCompactReportToken("not-a-valid-token"), null);
   assert.equal(decodeCompactReportToken(""), null);
+});
+
+test("latLonToVector3 and vector3ToLatLon preserve geographic coordinates across round-trip", () => {
+  const bengaluru = latLonToVector3(12.97, 77.59, 1);
+  const roundTrip = vector3ToLatLon(bengaluru);
+  assert.ok(Math.abs(roundTrip.lat - 12.97) < 0.05);
+  assert.ok(Math.abs(roundTrip.lon - 77.59) < 0.05);
+});
+
+test("GLOBE_GEO_LABELS entries have valid WGS84 latitude and longitude bounds", () => {
+  assert.ok(GLOBE_GEO_LABELS.length >= 20);
+  for (const label of GLOBE_GEO_LABELS) {
+    assert.ok(label.lat >= -90 && label.lat <= 90, `Invalid lat for ${label.name}`);
+    assert.ok(label.lon >= -180 && label.lon <= 180, `Invalid lon for ${label.name}`);
+    assert.ok(label.name.length > 0);
+  }
+});
+
+test("Space-Weather Academy curriculum, courses, and quiz entries pass integrity checks", () => {
+  assert.equal(TOPICS.length, 6);
+  assert.ok(CERTIFIED_COURSES_AND_RESOURCES.length >= 8);
+  assert.equal(QUIZ.length, 5);
+  for (const course of CERTIFIED_COURSES_AND_RESOURCES) {
+    assert.equal(course.url.startsWith("https://"), true);
+  }
+  for (const q of QUIZ) {
+    assert.ok(q.answer >= 0 && q.answer < q.options.length);
+  }
+});
+
+test("computeL1CouplingIndex returns zero coupling for northward (+Bz) or missing inputs", () => {
+  const northward = computeL1CouplingIndex(650, 8);
+  assert.equal(northward.score, 0);
+  assert.equal(northward.activeShockOnset, false);
+
+  const missing = computeL1CouplingIndex(null, -12);
+  assert.equal(missing.score, 0);
+  assert.equal(missing.activeShockOnset, false);
 });

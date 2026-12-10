@@ -2,7 +2,7 @@
 
 import { ArrowRight, ExternalLink, FileText, Radio, ShieldAlert, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SpaceSceneWrapper } from "@/components/earth/SpaceSceneWrapper";
 import { AiAnalysisPanel } from "@/components/intelligence/AiAnalysisPanel";
 import { GlossaryTooltip } from "@/components/shared/GlossaryTerm";
@@ -27,8 +27,9 @@ export default function DashboardPage() {
   const [aiAnalysis, setAiAnalysis] = useState<AIAnalysisOutput | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const autoTriggeredRef = useRef(false);
 
-  const runAnalysis = async () => {
+  const runAnalysis = useCallback(async () => {
     setAiLoading(true);
     setAiError(null);
     try {
@@ -45,17 +46,17 @@ export default function DashboardPage() {
     } finally {
       setAiLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (snapshot && !aiAnalysis && !aiLoading) {
+    if (snapshot && !autoTriggeredRef.current) {
+      autoTriggeredRef.current = true;
       const id = setTimeout(() => {
         void runAnalysis();
       }, 0);
       return () => clearTimeout(id);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(snapshot)]);
+  }, [snapshot, runAnalysis]);
 
   if (loading) {
     return (
