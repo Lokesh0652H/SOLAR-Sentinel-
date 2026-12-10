@@ -4,6 +4,71 @@ import { aiStructuredResponseSchema } from "@/lib/validation/ai-schemas";
 import type { AIAnalysisOutput, SpaceWeatherSnapshot } from "@/types/space-weather";
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+];
+
+function formatGeminiError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? "Gemini request failed");
+  if (raw.includes("503") || raw.toLowerCase().includes("high demand") || raw.toLowerCase().includes("unavailable")) {
+    return "Gemini model is temporarily experiencing high demand (HTTP 503). Deterministic Scientific Rules Engine telemetry remains 100% live.";
+  }
+  if (raw.includes("429") || raw.toLowerCase().includes("quota") || raw.toLowerCase().includes("resource_exhausted")) {
+    return "Gemini API rate limit temporarily reached (HTTP 429). Deterministic Scientific Rules Engine telemetry remains 100% live.";
+  }
+  if (raw.includes("404") || raw.toLowerCase().includes("not found")) {
+    return "Configured Gemini model identifier unavailable. Deterministic fallback active.";
+  }
+  if (raw.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: { message?: string; code?: number } };
+      if (parsed.error?.message) {
+        return `${parsed.error.message}${parsed.error.code ? ` (HTTP ${parsed.error.code})` : ""}`;
+      }
+    } catch {
+      // ignore JSON parse errors
+    }
+  }
+  return raw.length > 160 ? `${raw.slice(0, 157)}...` : raw;
+}
+
+async function generateWithModelCascade(
+  ai: GoogleGenAI,
+  params: {
+    contents: string;
+    systemInstruction: string;
+    responseMimeType?: string;
+    temperature: number;
+  }
+): Promise<{ text: string; modelUsed: string }> {
+  const candidates = Array.from(new Set([DEFAULT_MODEL, ...FALLBACK_MODELS]));
+  let lastErr: unknown = null;
+
+  for (const candidate of candidates) {
+    try {
+      const response = await ai.models.generateContent({
+        model: candidate,
+        contents: params.contents,
+        config: {
+          systemInstruction: params.systemInstruction,
+          ...(params.responseMimeType ? { responseMimeType: params.responseMimeType } : {}),
+          temperature: params.temperature,
+        },
+      });
+      const text = response.text?.trim() ?? "";
+      if (text) {
+        return { text, modelUsed: candidate };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error("All Gemini models failed");
+}
 
 const SYSTEM_RULES = `You are SOLAR SENTINEL's Scientific Evidence Translator.
 STRICT SCIENTIFIC INTEGRITY RULES:
@@ -176,35 +241,12 @@ Respond strictly with a JSON object matching this shape:
 }`;
 
       const ai = new GoogleGenAI({ apiKey });
-      const candidates = Array.from(
-        new Set([DEFAULT_MODEL, "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.7-flash"])
-      );
-      let rawText = "";
-      let usedModel = DEFAULT_MODEL;
-      let lastErr: unknown = null;
-
-      for (const candidate of candidates) {
-        try {
-          const response = await ai.models.generateContent({
-            model: candidate,
-            contents: prompt,
-            config: {
-              systemInstruction: SYSTEM_RULES,
-              responseMimeType: "application/json",
-              temperature: 0.2,
-            },
-          });
-          rawText = response.text?.trim() ?? "";
-          usedModel = candidate;
-          if (rawText) break;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-
-      if (!rawText) {
-        throw lastErr instanceof Error ? lastErr : new Error("All Gemini Flash models failed");
-      }
+      const { text: rawText, modelUsed: usedModel } = await generateWithModelCascade(ai, {
+        contents: prompt,
+        systemInstruction: SYSTEM_RULES,
+        responseMimeType: "application/json",
+        temperature: 0.2,
+      });
 
       const parsedJson = JSON.parse(rawText);
       const validated = aiStructuredResponseSchema.parse(parsedJson);
@@ -220,10 +262,10 @@ Respond strictly with a JSON object matching this shape:
 
     return cached.data;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Gemini request failed";
+    const msg = formatGeminiError(err);
     return buildDeterministicAnalysis(
       snapshot,
-      `Gemini AI synthesis unavailable (${msg}). Showing verified deterministic Scientific Rules Engine output instead.`
+      `${msg} Showing verified deterministic Scientific Rules Engine output.`
     );
   }
 }
@@ -290,30 +332,27 @@ ${JSON.stringify(evidence)}
 
 Answer clearly in 2-4 crisp paragraphs with exact UTC timestamps, units, and explicit uncertainty. Do not invent measurements or URLs.`;
 
-    const response = await ai.models.generateContent({
-      model: DEFAULT_MODEL,
+    const { text, modelUsed } = await generateWithModelCascade(ai, {
       contents: prompt,
-      config: {
-        systemInstruction:
-          "You are Solar Sentinel's Copilot. Ground every factual claim strictly in the provided live NOAA/NASA evidence bundle. Distinguish observations from forecasts and potential impacts from confirmed outages.",
-        temperature: 0.25,
-      },
+      systemInstruction:
+        "You are Solar Sentinel's Copilot. Ground every factual claim strictly in the provided live NOAA/NASA evidence bundle. Distinguish observations from forecasts and potential impacts from confirmed outages.",
+      temperature: 0.25,
     });
 
     return {
-      answer: response.text?.trim() || "No response generated.",
+      answer: text || "No response generated.",
       citations,
       mode: "gemini",
-      modelUsed: DEFAULT_MODEL,
+      modelUsed,
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Gemini error";
+    const msg = formatGeminiError(err);
     return {
-      answer: `Live telemetry summary (${snapshot.generatedAt}): ${snapshot.overallHeadline}. (Gemini API could not be reached: ${msg})`,
+      answer: `Live telemetry summary (${snapshot.generatedAt}): ${snapshot.overallHeadline}. (${msg})`,
       citations,
       mode: "deterministic-fallback",
       modelUsed: "Scientific Impact Rules Engine (Deterministic)",
-      notice: `Gemini request failed (${msg}).`,
+      notice: msg,
     };
   }
 }

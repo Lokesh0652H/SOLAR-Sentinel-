@@ -10,6 +10,8 @@
 [![React](https://img.shields.io/badge/React-19.3.1-4D6656?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-3.5_Flash_Lite-4285F4?style=flat-square&logo=google&logoColor=white)](https://aistudio.google.com/)
+[![Google Antigravity](https://img.shields.io/badge/Built_with-Google_Antigravity-2F5D43?style=flat-square)](docs/PROMPT-LOG.md)
+[![PromptWars](https://img.shields.io/badge/Hackathon-PromptWars_%C3%97_7Blocks-141614?style=flat-square)](https://hack2skill.com/event/promptwars-x-sevenblocks)
 [![Three.js](https://img.shields.io/badge/Three.js-R3F_8K_Shader-141614?style=flat-square&logo=three.js&logoColor=white)](https://threejs.org/)
 [![NOAA SWPC](https://img.shields.io/badge/NOAA_SWPC-12_Live_Feeds-2F5D43?style=flat-square)](https://www.swpc.noaa.gov/)
 [![NASA DONKI](https://img.shields.io/badge/NASA_DONKI-Live_CMEs-141614?style=flat-square)](https://api.nasa.gov/)

@@ -33,6 +33,31 @@ export default function AboutPage() {
         </p>
       </div>
 
+      <div className="sentinel-panel p-5 space-y-3 text-xs text-[#686D66] leading-relaxed">
+        <PanelHeader
+          eyebrow="PromptWars × 7Blocks · Agentic Engineering"
+          title="Built with Google Antigravity & Structured Prompt Engineering"
+          source="/docs/PROMPT-LOG.md"
+        />
+        <p>
+          1. <strong className="text-[#161817]">Google Antigravity Workflow:</strong> SOLAR SENTINEL was architected, implemented, verified, and deployed end-to-end inside <strong className="text-[#161817]">Google Antigravity</strong> across 6 engineering phases and 24 structured system prompts documented in{" "}
+          <a
+            href="https://github.com/Lokesh0652H/SOLAR-Sentinel-/blob/main/docs/PROMPT-LOG.md"
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#2F5D43] underline underline-offset-2"
+          >
+            docs/PROMPT-LOG.md
+          </a>.
+        </p>
+        <p>
+          2. <strong className="text-[#161817]">Multi-Model Gemini Resilience:</strong> Server-side AI routes (<code className="font-mono text-[#161817]">/api/ai/analyze</code>, <code className="font-mono text-[#161817]">/api/ai/chat</code>, <code className="font-mono text-[#161817]">/api/ai/briefing</code>) use Zod-validated structured JSON outputs and an automatic Gemini Flash fallback cascade before gracefully degrading to deterministic rules-engine output.
+        </p>
+        <p>
+          3. <strong className="text-[#161817]">Live Verification:</strong> TypeScript strict checking, scientific unit tests, ESLint, Next.js production build, and live browser QA were executed within Antigravity prior to Vercel deployment.
+        </p>
+      </div>
+
       <div className="sentinel-panel p-5">
         <PanelHeader
           eyebrow="Open-Source-First 3D Strategy"
